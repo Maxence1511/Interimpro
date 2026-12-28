@@ -1,9 +1,5 @@
+node_modules
+dist
 .env
 .env.local
-.env.*.local
-.env.example
-.next/
-out/
-node_modules/
-.DS_Store
-Thumbs.db
+.vercel

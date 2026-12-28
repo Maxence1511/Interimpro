@@ -1,97 +1,66 @@
-# 🏥 InterimPro — Next.js + Supabase + Vercel
+# InterimPro
 
-Application de gestion de missions d'intérim médical.
+Suivi de missions d'intérim pour soignants. Application reprise de Base44 :
+les écrans (`src/`) sont ceux de Base44 ; la couche Base44 est remplacée par Supabase.
 
-## Structure du projet
+- **Front** : React + Vite + Tailwind, hébergé sur Vercel
+- **Serveur** : Supabase (Postgres, authentification, fichiers, fonctions, tâches planifiées)
+- **Services** : Stripe (abonnements), Google Agenda, API Claude (fiches de paie), Resend (e-mails)
 
-```
-interimpro/
-├── app/
-│   ├── auth/
-│   │   ├── login/page.tsx          ← Page de connexion
-│   │   └── callback/route.ts       ← Callback OAuth Google
-│   ├── dashboard/
-│   │   ├── layout.tsx              ← Layout avec sidebar
-│   │   ├── page.tsx                ← Tableau de bord
-│   │   ├── missions/page.tsx       ← Gestion des missions
-│   │   ├── etablissements/page.tsx ← Gestion des établissements
-│   │   ├── calendrier/page.tsx     ← Vue calendrier
-│   │   ├── analyses/page.tsx       ← Statistiques
-│   │   ├── import/page.tsx         ← Import Google Calendar
-│   │   ├── parametres/page.tsx     ← Paramètres
-│   │   └── mon-compte/page.tsx     ← Profil utilisateur
-│   ├── api/
-│   │   └── google-calendar/
-│   │       ├── analyze/route.ts    ← Analyse événements GCal
-│   │       └── import/route.ts     ← Import missions depuis GCal
-│   ├── globals.css
-│   └── layout.tsx
-├── lib/
-│   ├── supabase/
-│   │   ├── client.ts               ← Client Supabase (browser)
-│   │   └── server.ts               ← Client Supabase (serveur)
-│   ├── types.ts                    ← Types TypeScript
-│   ├── utils.ts                    ← Utilitaires calculs
-│   └── google-calendar.ts          ← Service Google Calendar
-├── middleware.ts                   ← Protection des routes
-├── .env.example                    ← Variables d'env exemple
-├── package.json
-├── tailwind.config.ts
-├── tsconfig.json
-├── next.config.js
-└── GUIDE_MIGRATION.md              ← Guide complet étape par étape
-```
+`src/api/base44Client.js` garde l'interface du SDK Base44 (`base44.entities…`, `base44.auth…`) au-dessus de Supabase.
 
-## Installation rapide
+## Développement
 
-```bash
-# 1. Cloner et installer
-git clone https://github.com/TON_USERNAME/interimpro.git
-cd interimpro
-npm install
+    cp .env.example .env.local   # URL et clé publique du projet Supabase
+    npm install
+    npm run dev
 
-# 2. Configurer les variables d'environnement
-cp .env.example .env.local
-# Remplir .env.local avec tes clés Supabase et Google
+## Mise en service
 
-# 3. Exécuter le SQL dans Supabase (voir GUIDE_MIGRATION.md)
+1. **Supabase** : créer (ou réactiver) le projet, puis `supabase link --project-ref <ref>`.
+2. **Secrets du planificateur**, dans l'éditeur SQL, avant d'appliquer les migrations :
 
-# 4. Lancer en dev
-npm run dev
-```
+       select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+       select vault.create_secret('<une longue chaîne aléatoire>', 'cron_secret');
 
-## Déploiement Vercel
+3. `supabase db push` puis `supabase functions deploy`.
+4. **Secrets des fonctions** (`supabase secrets set NOM=valeur`) :
 
-```bash
-# Push sur GitHub, puis connecter à Vercel
-# Ajouter les variables d'env dans Vercel Dashboard
-# Deploy automatique !
-```
+   | Nom | Rôle |
+   |---|---|
+   | `APP_URL` | Adresse publique de l'application |
+   | `CRON_SECRET` | La même valeur que `cron_secret` ci-dessus |
+   | `ANTHROPIC_API_KEY` | Analyse des fiches de paie (`ANTHROPIC_MODEL` en option) |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Agenda |
+   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Abonnements |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | E-mails (domaine vérifié chez Resend) |
 
-## Fonctionnalités
+5. **Authentification** (Supabase > Authentication) : laisser la confirmation d'e-mail activée
+   (les droits d'accès reposent sur l'adresse), ajouter l'adresse de l'application aux « Redirect URLs »,
+   activer le fournisseur Google.
+6. **Google Cloud** : URI de redirection autorisées
+   `https://<ref>.supabase.co/auth/v1/callback` (connexion) et
+   `https://<ref>.supabase.co/functions/v1/gcalCallback` (agenda). Activer l'API Google Calendar.
+7. **Stripe** : webhook vers `https://<ref>.supabase.co/functions/v1/stripeWebhook` avec les événements
+   `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`.
+8. **Vercel** : dossier racine `interimpro`, variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
 
-- ✅ Auth Google + email/password
-- ✅ Dashboard avec métriques et navigation par mois
-- ✅ Gestion missions (CRUD + pointage admin)
-- ✅ Passage auto en "passée" quand date_fin dépassée
-- ✅ Archivage auto quand 3 pointages cochés
-- ✅ Gestion établissements avec créneaux
-- ✅ Calendrier mensuel avec missions
-- ✅ Analyses avec graphiques Recharts
-- ✅ Import Google Calendar avec matching intelligent
-- ✅ Sync temps réel Google Calendar
-- ✅ Système de notifications/alertes
-- ✅ Thème personnalisable (16 couleurs)
-- ✅ Mode sombre/clair
-- ✅ Responsive mobile
+## Écarts avec la version Base44
 
-## Variables d'environnement
+- Page de connexion propre à l'application (`/login`) à la place de celle de Base44.
+- Chaque utilisateur doit reconnecter son Google Agenda une fois ; l'accès demandé est en lecture seule.
+- L'abonnement n'est modifiable que par le serveur ; le paiement crée le profil s'il manque.
+- Fiches de paie et photos dans un espace privé (liens signés).
+- Les e-mails sont limités au contact de l'équipe et à la recommandation, avec un plafond par jour.
+- Non repris, car inutilisés par l'application : `gcalWebhookHandler` et la page `OAuthConsent`.
 
-| Variable | Description |
-|----------|-------------|
-| NEXT_PUBLIC_SUPABASE_URL | URL de ton projet Supabase |
+## Comportements de Base44 conservés, à revoir
 
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | Clé publique Supabase |
-| SUPABASE_SERVICE_ROLE_KEY | Clé service Supabase (privée) |
-| GOOGLE_CLIENT_ID | Client ID Google Cloud |
-| GOOGLE_CLIENT_SECRET | Client Secret Google Cloud |
+- La synchronisation Google Agenda détecte « nuit » et « dimanche » en heure UTC.
+- Elle applique +30 % le dimanche, alors que la saisie manuelle applique +50 %.
+- Elle compte toujours 1 h de pause.
+
+## Données
+
+Les données de Base44 ne sont pas encore importées. Les lignes sont rattachées par adresse e-mail
+(`created_by`) et les identifiants Base44 peuvent être conservés.

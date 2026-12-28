@@ -1,0 +1,12 @@
+# Fonctions appelées sans session utilisateur : elles vérifient elles-mêmes la signature ou le secret.
+[functions.stripeWebhook]
+verify_jwt = false
+
+[functions.gcalCallback]
+verify_jwt = false
+
+[functions.gcalAutoSync]
+verify_jwt = false
+
+[functions.inactivityCheck]
+verify_jwt = false

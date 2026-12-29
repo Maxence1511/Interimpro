@@ -18,18 +18,17 @@ les écrans (`src/`) sont ceux de Base44 ; la couche Base44 est remplacée par S
 ## Mise en service
 
 1. **Supabase** : créer (ou réactiver) le projet, puis `supabase link --project-ref <ref>`.
-2. **Secrets du planificateur**, dans l'éditeur SQL, avant d'appliquer les migrations :
+2. **Adresse du projet** pour les tâches planifiées, dans l'éditeur SQL :
 
        select vault.create_secret('https://<ref>.supabase.co', 'project_url');
-       select vault.create_secret('<une longue chaîne aléatoire>', 'cron_secret');
 
+   Le secret du planificateur est généré automatiquement par la migration.
 3. `supabase db push` puis `supabase functions deploy`.
 4. **Secrets des fonctions** (`supabase secrets set NOM=valeur`) :
 
    | Nom | Rôle |
    |---|---|
    | `APP_URL` | Adresse publique de l'application |
-   | `CRON_SECRET` | La même valeur que `cron_secret` ci-dessus |
    | `ANTHROPIC_API_KEY` | Analyse des fiches de paie (`ANTHROPIC_MODEL` en option) |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Agenda |
    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Abonnements |

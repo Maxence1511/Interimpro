@@ -161,7 +161,7 @@ create trigger protect_subscription before insert or update on public.user_profi
 alter table public.app_users enable row level security;
 create policy read_own on public.app_users for select to authenticated using (email = public.current_email());
 
-create function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into app_users (email, full_name)
   values (lower(new.email), coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'))
@@ -170,6 +170,14 @@ begin
 end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- Comptes déjà créés avant cette migration
+insert into public.app_users (email, full_name)
+select lower(email), coalesce(raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'name')
+from auth.users where email is not null
+on conflict (email) do nothing;
 
 create function public.touch_last_seen() returns void language sql security definer set search_path = public as $$
   update app_users set last_seen = now(), inactivity_reminds_sent = 0 where email = lower(auth.jwt() ->> 'email')

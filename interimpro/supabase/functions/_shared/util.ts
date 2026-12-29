@@ -45,9 +45,11 @@ export function serveUser(handler: (ctx: Ctx, body: any) => Promise<unknown>) {
 // Fonction appelée par le planificateur
 export function serveCron(handler: (db: SupabaseClient) => Promise<unknown>) {
   Deno.serve(async (req) => {
-    if (req.headers.get('x-cron-secret') !== env('CRON_SECRET')) return json({ error: 'Unauthorized' }, 401);
     try {
-      return json(await handler(admin()));
+      const db = admin();
+      const secret = req.headers.get('x-cron-secret') || '';
+      if (!secret || !ok(await db.rpc('check_cron_secret', { secret }))) return json({ error: 'Unauthorized' }, 401);
+      return json(await handler(db));
     } catch (error) {
       console.error(error);
       return json({ error: (error as Error).message }, 500);
